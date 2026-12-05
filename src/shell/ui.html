@@ -544,6 +544,9 @@ function human(n) {
 
 function fmtTime(ts) {
   if (!ts) return '-';
+  // 接口有两种口径：毫秒（/file/sort 的 l_updated_at）和秒（分享列表）。
+  // > 1e12 视为毫秒，先归一成秒 —— 不自适应的话毫秒值会算成 58256 年。
+  if (ts > 1e12) ts = Math.floor(ts / 1000);
   var d = new Date(ts * 1000), p = function (x) { return (x < 10 ? '0' : '') + x; };
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
