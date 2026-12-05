@@ -187,8 +187,32 @@ class Task:
     note: str = ""
 
     @property
+    def name(self) -> str:
+        """文件名（rel 的最后一段）。
+
+        walk() 的结果会直接被上层当条目用（取 name 显示、拼保存路径），
+        所以这里要和 Entry 一样能读到 name —— 少了它，勾选目录下载就会
+        抛 AttributeError: 'Task' object has no attribute 'name'。
+        """
+        return self.rel.replace("\\", "/").rsplit("/", 1)[-1]
+
+    @property
     def pct(self) -> float:
         return 100.0 * self.got / self.size if self.size else 0.0
+
+
+def norm_ts(v) -> int:
+    """接口时间戳统一成秒。
+
+    /file/sort 的 l_updated_at 是毫秒（如 1776239427726），但分享列表那边
+    updated_at 是秒；界面统一按秒渲染（new Date(ts * 1000)），毫秒直接传过去
+    会算成 58256 年。这里按数量级归一：> 1e12 视为毫秒。
+    """
+    try:
+        n = int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+    return n // 1000 if n > 10 ** 12 else n
 
 
 # ------------------------------------------------------------------ API
@@ -254,8 +278,10 @@ class Api:
             pass
         mt = d.get("member_type") or "?"
         mi = d.get("member_info") or {}
-        cap = mi.get("capacity") or mi.get("total_capacity") or 0
-        use = mi.get("used_capacity") or mi.get("use_capacity") or 0
+        # 容量在 /member 的 data 顶层（total_capacity / use_capacity），
+        # member_info 里只有转存次数之类的字段，翻它永远取到 0
+        cap = d.get("total_capacity") or mi.get("capacity") or mi.get("total_capacity") or 0
+        use = d.get("use_capacity") or mi.get("used_capacity") or mi.get("use_capacity") or 0
         return {
             "nickname": info.get("nickname") or "已登录",
             "member_type": mt,
@@ -294,7 +320,7 @@ class Api:
                  "name": it.get("file_name") or "unnamed",
                  "size": int(it.get("size") or 0),
                  "is_dir": bool(it.get("dir")),
-                 "updated": int(it.get("l_updated_at") or it.get("updated_at") or 0),
+                 "updated": norm_ts(it.get("l_updated_at") or it.get("updated_at")),
                  "category": it.get("category") or 0}
                 for it in (d.get("list") or [])]
 
@@ -307,7 +333,7 @@ class Api:
                  "name": it.get("file_name") or "unnamed",
                  "size": int(it.get("size") or 0),
                  "is_dir": bool(it.get("dir")),
-                 "updated": int(it.get("l_updated_at") or it.get("updated_at") or 0),
+                 "updated": norm_ts(it.get("l_updated_at") or it.get("updated_at")),
                  "category": it.get("category") or 0}
                 for it in (d.get("list") or [])]
 
@@ -327,7 +353,7 @@ class Api:
                     "name": it.get("file_name") or "unnamed",
                     "size": int(it.get("size") or 0),
                     "is_dir": bool(it.get("dir")),
-                    "updated": int(it.get("l_updated_at") or it.get("updated_at") or 0),
+                    "updated": norm_ts(it.get("l_updated_at") or it.get("updated_at")),
                     "category": it.get("category") or 0,
                 })
             if len(lst) < 100 or page * 100 >= int(d.get("_total") or 0):
@@ -412,7 +438,7 @@ class Api:
                     "name": it.get("file_name") or "unnamed",
                     "size": int(it.get("size") or 0),
                     "is_dir": bool(it.get("dir")),
-                    "updated": int(it.get("updated_at") or it.get("l_updated_at") or 0),
+                    "updated": norm_ts(it.get("updated_at") or it.get("l_updated_at")),
                 })
             total = int((d.get("metadata") or {}).get("_total") or 0) or len(out)
             if not lst or page * 50 >= total:
