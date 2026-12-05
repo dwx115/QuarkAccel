@@ -234,6 +234,14 @@ class TestQuarkCore(unittest.TestCase):
         self.assertEqual(profiles.resolve("custom", 9999, 99, 999), (384, 32, 64))
         self.assertEqual(profiles.resolve("custom", 1, 0, 1), (8, 1, 4))
 
+    def test_task_name_matches_rel_basename(self):
+        # walk() 返回 Task，上层会按 Entry 的用法取 name 展开目录；
+        # 少了 name 属性，勾选文件夹下载会抛 AttributeError
+        t = quark_core.Task(rel="folder/sub/a.txt", fid="f1", size=3)
+        self.assertEqual(t.name, "a.txt")
+        self.assertEqual(quark_core.Task(rel="a.txt", fid="f2", size=1).name, "a.txt")
+        self.assertEqual(quark_core.Task(rel="folder\\b.mkv", fid="f3", size=1).name, "b.mkv")
+
 
 if __name__ == "__main__":
     unittest.main()
